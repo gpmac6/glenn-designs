@@ -1,0 +1,5 @@
+# Copy to .dev.vars for `npx wrangler pages dev` — these are the Pages Function secrets.
+RESEND_API_KEY=re_xxxxxxxxxxxxxxxx
+CONTACT_TO_EMAIL=you@glenndesigns.com
+CONTACT_FROM_EMAIL=Glenn Designs <inquiries@glenndesigns.com>
+# ALLOWED_ORIGIN=https://www.glenndesigns.com

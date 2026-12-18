@@ -1,0 +1,5 @@
+# Used by `wrangler pages dev` / `wrangler pages deploy`. Cloudflare's Git integration ignores
+# nothing here that conflicts with the dashboard settings.
+name = "glenn-designs"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-12-01"
