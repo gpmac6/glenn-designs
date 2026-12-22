@@ -382,6 +382,15 @@ export function InquiryForm() {
                 ))}
               </dl>
             )}
+            {step === 3 && (
+              <p className="mt-4 text-[0.85rem] leading-relaxed text-muted">
+                We only use these details to reply to your inquiry. See our{' '}
+                <a href={`${import.meta.env.BASE_URL}privacy/`} className="link-u text-steel hover:text-frost">
+                  privacy policy
+                </a>
+                .
+              </p>
+            )}
           </motion.div>
         </AnimatePresence>
       </div>

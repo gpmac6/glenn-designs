@@ -54,8 +54,13 @@ export function Footer() {
       </div>
 
       <div className="container-x mt-10 flex flex-col gap-3 border-t hairline py-8 text-sm text-muted sm:flex-row sm:justify-between">
-        <p>© {new Date().getFullYear()} Glenn Designs. All rights reserved.</p>
-        <p>Project examples are design concepts for fictional businesses.</p>
+        <p>
+          © {new Date().getFullYear()} Glenn Designs. All rights reserved. ·{' '}
+          <a href={`${import.meta.env.BASE_URL}privacy/`} className="link-u hover:text-frost">
+            Privacy policy
+          </a>
+        </p>
+        <p>Concept projects are designs for fictional businesses.</p>
       </div>
     </footer>
   )
