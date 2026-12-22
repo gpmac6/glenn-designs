@@ -11,3 +11,4 @@ dist
 # local build outputs
 dist-preview
 *.tsbuildinfo
+email-preview

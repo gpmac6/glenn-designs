@@ -34,12 +34,19 @@ Everything below is a placeholder until you change it.
 | What | Where |
 | --- | --- |
 | Domain (`https://www.glenndesigns.com`) | `src/config.ts`, `index.html` (canonical, Open Graph, JSON-LD), `public/sitemap.xml`, `public/robots.txt` |
-| Contact email (`hello@glenndesigns.com`) | `src/config.ts`, `index.html` (JSON-LD and `<noscript>`) |
-| Form delivery | Set the three Pages secrets described in **Inquiry form** below |
+| Form delivery | Create a Resend account and set the Pages variables described in **Inquiry form** below |
 | Social share image | `public/og-image.png` (1200×630, a capture of the hero). Replace it if you change the hero. |
 | `lastmod` date | `public/sitemap.xml` |
 
-The portfolio shows **concept projects for fictional businesses** and is labelled that way throughout. When you have real client work, edit or replace entries in `src/data/concepts.ts`. There are no testimonials or performance statistics on the site; add them only when they are real.
+The contact email shown on the site is `glenndesigns6@gmail.com` (set in `src/config.ts` and `index.html`).
+
+The portfolio leads with **live client sites** (`src/data/clients.ts`), followed by **concept projects for fictional businesses** (`src/data/concepts.ts`), each labelled. There are no testimonials or performance statistics on the site; add them only when they are real.
+
+### Adding a client site to the portfolio
+
+1. Capture the site as a full-length screenshot at desktop width (about 1440px wide) and at phone width.
+2. Save them as WebP in `public/work/`: desktop resized to 1280px wide, phone to 390px wide.
+3. Add an entry to `CLIENTS` in `src/data/clients.ts` with the name, address, a short description, features, the two images (with their pixel sizes) and stage colours from the client's brand. It appears first in the portfolio and in the confirmation email's "recent work" list after you also add it to `DEFAULT_WORK` in `server/emails.ts`.
 
 ---
 
@@ -70,20 +77,42 @@ npx wrangler pages deploy        # uses wrangler.toml; first run will ask you to
 
 ## Inquiry form
 
-The form validates every step in the browser, then posts JSON to `/api/contact`. The Pages Function in `functions/api/contact.ts` re-validates, filters bots (a hidden honeypot field and a minimum fill time), and emails the inquiry to you through [Resend](https://resend.com), with Reply-To set to the visitor.
+The form validates every step in the browser, then posts JSON to `/api/contact`. The Pages Function in `functions/api/contact.ts` re-validates, filters bots (a hidden honeypot field and a minimum fill time) and sends two emails through [Resend](https://resend.com):
 
-**Setup (about 10 minutes):**
+1. **A notification to you** at `glenndesigns6@gmail.com` with everything the customer entered and a "Reply to …" button. Hitting reply in Gmail answers the customer directly.
+2. **A thank-you confirmation to the customer**: thanks them for filling out the form, says you'll get back to them as soon as possible, repeats what they sent, explains what happens next and links to your recent client sites. Their replies come to your Gmail.
 
-1. Create a Resend account and verify your sending domain (add the DNS records it gives you; if your DNS is on Cloudflare this is quick).
-2. Create an API key.
-3. In Cloudflare Pages → your project → **Settings → Variables and Secrets**, add for Production (and Preview if you want):
-   - `RESEND_API_KEY` (as a secret)
-   - `CONTACT_TO_EMAIL` — where inquiries arrive
-   - `CONTACT_FROM_EMAIL` — e.g. `Glenn Designs <inquiries@yourdomain.com>` on the verified domain
-   - optional `ALLOWED_ORIGIN` — e.g. `https://www.glenndesigns.com` to reject posts from elsewhere
-4. Redeploy, then send yourself a test inquiry.
+The templates live in `server/emails.ts`. `npm run test:contact` runs the function against a mocked Resend and writes both emails to `email-preview/` so you can open them in a browser.
 
-Until those are set, the function answers with "The inquiry form is not configured yet." and the form shows its error state with an email fallback, so nothing is lost silently.
+### Setup
+
+Resend only lets you email other people (your customers) from a domain you've verified, so setup happens in two stages. The site works after either one.
+
+**Stage 1: notifications to your Gmail (about 5 minutes, no domain needed)**
+
+1. Sign up at resend.com **using glenndesigns6@gmail.com**. Until a domain is verified, Resend's test sender can only deliver to the address you signed up with.
+2. Create an API key (Sending access).
+3. In Cloudflare Pages → your project → **Settings → Variables and Secrets**, add `RESEND_API_KEY` as a secret for Production, then redeploy.
+
+Now every inquiry arrives in your Gmail. Customers don't get a confirmation yet (your notification says so).
+
+**Stage 2: thank-you emails to customers (once you have your domain)**
+
+1. In Resend → **Domains**, add your domain (for example `glenndesigns.com`) and add the DNS records it shows you. On Cloudflare DNS this takes a few minutes.
+2. In Cloudflare Pages, add `CONTACT_FROM_EMAIL` = `Glenn Designs <hello@yourdomain.com>` (any address at the verified domain works; it doesn't need to exist as a mailbox).
+3. Optionally add `SITE_URL` = `https://www.yourdomain.com` so links in the emails point at your main address.
+4. Redeploy and send yourself a test inquiry.
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `RESEND_API_KEY` | yes (secret) | | Resend API key |
+| `CONTACT_FROM_EMAIL` | for customer emails | Resend test sender | Sender on your verified domain |
+| `CONTACT_TO_EMAIL` | no | `glenndesigns6@gmail.com` | Where notifications go |
+| `CONTACT_REPLY_TO` | no | same as above | Where customers' replies go |
+| `SITE_URL` | no | the site's own address | Links and logo in the emails |
+| `ALLOWED_ORIGIN` | no | | Reject posts from other sites |
+
+If an email can't be sent, nothing is lost silently: a failed confirmation still notifies you, and a failed notification makes the form show its error with your email address as a fallback.
 
 **Using another service instead:** set `VITE_CONTACT_ENDPOINT` at build time (for example a Formspree URL) and add that origin to `connect-src` in `public/_headers`.
 
@@ -104,10 +133,13 @@ src/
   three/
     HeroScene.tsx         R3F scene: extruded logo, glass site panels, GLSL aurora, orbit rings
     siteTextures.ts       paints concept-site UIs onto canvases for the 3D panels
+  data/clients.ts         live client sites (screenshots in public/work/)
   data/concepts.ts        the six concept projects (fictional, labelled as concepts)
   sections/
     Hero, Manifesto, services/, work/, BeforeAfter, Process, Why, contact/, Footer
 functions/api/contact.ts  Cloudflare Pages Function for the form
+server/emails.ts          the notification and customer confirmation email templates
+scripts/test-contact.ts   tests for the form function (npm run test:contact)
 public/                   favicon, icons, OG image, robots.txt, sitemap.xml, _headers, manifest
 ```
 

@@ -143,6 +143,7 @@ export function InquiryForm() {
   const [errors, setErrors] = useState<Errors>({})
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
   const [serverError, setServerError] = useState('')
+  const [confirmation, setConfirmation] = useState(false)
   const startedAt = useRef(Date.now())
   const panel = useRef<HTMLDivElement>(null)
 
@@ -192,8 +193,9 @@ export function InquiryForm() {
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify({ ...data, elapsed: Date.now() - startedAt.current }),
         })
-        const body = (await res.json().catch(() => ({}))) as { error?: string }
+        const body = (await res.json().catch(() => ({}))) as { error?: string; confirmation?: boolean }
         if (!res.ok) throw new Error(body.error || `The server responded with ${res.status}.`)
+        setConfirmation(!!body.confirmation)
       }
       setStatus('sent')
     } catch (err) {
@@ -220,8 +222,12 @@ export function InquiryForm() {
         </motion.span>
         <h3 className="text-[2rem] font-medium leading-tight tracking-[-0.03em]">Inquiry sent.</h3>
         <p className="max-w-sm text-steel">
-          Thanks, {data.name.split(' ')[0]}. We'll read about {data.business} and reply to {data.email} personally.
+          Thanks, {data.name.split(' ')[0]}. I've received the details about {data.business} and I'll get back to you at{' '}
+          <span className="text-frost">{data.email}</span> as soon as possible.
         </p>
+        {confirmation && (
+          <p className="max-w-sm text-sm text-muted">A confirmation with a copy of your answers is on its way to your inbox.</p>
+        )}
         {FORM_DEMO && <p className="text-sm text-muted">Preview mode: nothing was actually sent.</p>}
         <button
           type="button"

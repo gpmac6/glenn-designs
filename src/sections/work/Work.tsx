@@ -3,8 +3,9 @@ import { AnimatePresence, motion } from 'motion/react'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { Plus } from 'lucide-react'
+import { ArrowUpRight, Plus } from 'lucide-react'
 import { CONCEPTS, type Concept } from '../../data/concepts'
+import { CLIENTS, type ClientProject } from '../../data/clients'
 import { ConceptSite } from './ConceptSite'
 import { DesktopMockup, PhoneMockup } from './Devices'
 import { ProjectDialog } from './ProjectDialog'
@@ -15,10 +16,35 @@ import { useInView } from '../../hooks/useInView'
 import { finePointer } from '../../lib/device'
 import { cn } from '../../lib/cn'
 
-function Slide({ c, index, onOpen, active }: { c: Concept; index: number; onOpen: () => void; active: boolean }) {
+type ConceptProject = Concept & { kind: 'concept' }
+type Project = ClientProject | ConceptProject
+
+/** Real client sites lead; concept explorations follow. */
+const PROJECTS: Project[] = [...CLIENTS, ...CONCEPTS.map((c) => ({ ...c, kind: 'concept' as const }))]
+const label = (p: Project) => (p.kind === 'client' ? p.name : p.industry)
+const asset = (src: string) => import.meta.env.BASE_URL + src
+
+/** A full-page capture of a live site, shown inside a device frame. */
+function Shot({ shot, alt }: { shot: { src: string; width: number; height: number }; alt: string }) {
+  return (
+    <img
+      src={asset(shot.src)}
+      width={shot.width}
+      height={shot.height}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      className="block h-auto w-full"
+    />
+  )
+}
+
+function Slide({ p, index, onOpen, active }: { p: Project; index: number; onOpen: () => void; active: boolean }) {
   const [open, setOpen] = useState(false)
   const devices = useRef<HTMLDivElement>(null)
-  const url = c.name.toLowerCase().replace(/[^a-z]+/g, '') + '.com'
+  const client = p.kind === 'client'
+  const url = client ? p.domain : p.name.toLowerCase().replace(/[^a-z]+/g, '') + '.com'
 
   // pointer tilt on the device group
   const tilt = (e: React.PointerEvent) => {
@@ -34,64 +60,71 @@ function Slide({ c, index, onOpen, active }: { c: Concept; index: number; onOpen
     <article
       data-slide
       aria-roledescription="slide"
-      aria-label={`${index + 1} of ${CONCEPTS.length}: ${c.name}, ${c.industry} concept`}
+      aria-label={`${index + 1} of ${PROJECTS.length}: ${p.name}, ${client ? `${p.industry.toLowerCase()} client website` : `${p.industry.toLowerCase()} concept`}`}
       className="relative flex w-[86vw] shrink-0 snap-center flex-col gap-8 sm:w-[78vw] lg:w-[min(84vw,1320px)] lg:flex-row lg:items-center lg:gap-14"
     >
       <span
         aria-hidden
         className="pointer-events-none absolute -top-[0.62em] left-0 z-0 select-none whitespace-nowrap font-display text-[clamp(4rem,13vw,13rem)] font-semibold leading-none tracking-[-0.06em] text-transparent [-webkit-text-stroke:1px_color-mix(in_srgb,var(--ink)_16%,transparent)] max-lg:-top-[0.5em]"
       >
-        {c.industry}
+        {label(p)}
       </span>
       <div className="relative z-10 [perspective:1600px] lg:w-[62%]" onPointerMove={tilt} onPointerLeave={untilt}>
         <div
           ref={devices}
-          data-cursor="View"
-          onClick={onOpen}
+          data-cursor={client ? 'Visit' : 'View'}
+          onClick={client ? () => window.open(p.url, '_blank', 'noopener') : onOpen}
           className="relative cursor-pointer pb-[9%] pr-[9%] transition-transform duration-700 ease-[var(--ease-out-expo)] [transform-style:preserve-3d]"
         >
           <DesktopMockup url={url} play={active}>
-            <ConceptSite c={c} device="desktop" />
+            {client ? <Shot shot={p.shots.desktop} alt={`${p.name} website on desktop`} /> : <ConceptSite c={p} device="desktop" />}
           </DesktopMockup>
           <PhoneMockup play={active} className="absolute bottom-0 right-0 w-[24%] [transform:translateZ(60px)]">
-            <ConceptSite c={c} device="phone" />
+            {client ? <Shot shot={p.shots.mobile} alt={`${p.name} website on a phone`} /> : <ConceptSite c={p} device="phone" />}
           </PhoneMockup>
         </div>
       </div>
 
       <div className="relative z-10 lg:w-[38%]">
-        <p className="flex items-center gap-3 text-sm text-[var(--muted)]">
-          <span className="rounded-full border border-[color-mix(in_srgb,var(--ink)_35%,transparent)] px-2.5 py-0.5 text-[var(--ink)]">Concept</span>
-          {c.industry}
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-[var(--muted)]">
+          {client ? (
+            <span className="flex items-center gap-2 rounded-full bg-[var(--ink)] px-2.5 py-0.5 font-medium text-[var(--bg)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#38d39f]" aria-hidden />
+              Client site
+            </span>
+          ) : (
+            <span className="rounded-full border border-[color-mix(in_srgb,var(--ink)_35%,transparent)] px-2.5 py-0.5 text-[var(--ink)]">Concept</span>
+          )}
+          <span>{client ? `${p.industry}, ${p.location}` : p.industry}</span>
         </p>
-        <h3 className="mt-4 text-[clamp(1.8rem,3vw,3rem)] font-medium leading-[1.02] tracking-[-0.04em] text-[var(--ink)]">{c.name}</h3>
-        <p className="mt-3 text-[1.05rem] text-[var(--muted)]">{c.tagline}</p>
+        <h3 className="mt-4 text-[clamp(1.8rem,3vw,3rem)] font-medium leading-[1.02] tracking-[-0.04em] text-[var(--ink)]">{p.name}</h3>
+        <p className="mt-3 text-[1.05rem] text-[var(--muted)]">{p.tagline}</p>
 
         <button
           type="button"
           aria-expanded={open}
-          aria-controls={`details-${c.id}`}
+          aria-controls={`details-${p.id}`}
           onClick={() => setOpen((o) => !o)}
           className="mt-6 flex items-center gap-3 text-[0.95rem] text-[var(--ink)]"
         >
           <span className={cn('flex h-8 w-8 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ink)_9%,transparent)] transition-transform duration-500', open && 'rotate-45')}>
             <Plus size={16} aria-hidden />
           </span>
-          <span className="link-u">{open ? 'Hide the brief' : 'Read the brief'}</span>
+          <span className="link-u">{client ? (open ? 'Hide project details' : 'About the project') : open ? 'Hide the brief' : 'Read the brief'}</span>
         </button>
         <AnimatePresence initial={false}>
           {open && (
             <motion.div
-              id={`details-${c.id}`}
+              id={`details-${p.id}`}
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
               className="overflow-hidden"
             >
-              <p className="pt-5 text-[0.95rem] text-[var(--muted)]">{c.brief}</p>
+              <p className="pt-5 text-[0.95rem] text-[var(--muted)]">{client ? p.summary : p.brief}</p>
               <ul className="mt-4 flex flex-col gap-2 text-[0.92rem] text-[var(--muted)]">
-                {c.features.map((f) => (
+                {p.features.map((f) => (
                   <li key={f} className="flex gap-3">
                     <span className="mt-2.5 h-1 w-1 shrink-0 rounded-full bg-[var(--ink)]" />
                     {f}
@@ -104,14 +137,27 @@ function Slide({ c, index, onOpen, active }: { c: Concept; index: number; onOpen
 
         <div className="mt-8">
           <Magnetic>
-            <button
-              type="button"
-              onClick={onOpen}
-              className="group relative inline-flex h-13 items-center gap-3 overflow-hidden rounded-full px-7 text-[0.98rem] font-medium text-[var(--ink)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ink)_35%,transparent)]"
-            >
-              <span aria-hidden className="absolute inset-0 translate-y-full rounded-full bg-[var(--ink)] transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:translate-y-0" />
-              <span className="relative transition-colors duration-300 group-hover:text-[var(--bg)]">Open live preview</span>
-            </button>
+            {client ? (
+              <a
+                href={p.url}
+                target="_blank"
+                rel="noopener"
+                className="group relative inline-flex h-13 items-center gap-2.5 overflow-hidden rounded-full bg-[var(--ink)] px-7 text-[0.98rem] font-medium text-[var(--bg)]"
+              >
+                <span className="relative">Visit live site</span>
+                <ArrowUpRight size={18} aria-hidden className="relative transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                <span className="sr-only"> (opens {p.domain} in a new tab)</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpen}
+                className="group relative inline-flex h-13 items-center gap-3 overflow-hidden rounded-full px-7 text-[0.98rem] font-medium text-[var(--ink)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ink)_35%,transparent)]"
+              >
+                <span aria-hidden className="absolute inset-0 translate-y-full rounded-full bg-[var(--ink)] transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:translate-y-0" />
+                <span className="relative transition-colors duration-300 group-hover:text-[var(--bg)]">Open live preview</span>
+              </button>
+            )}
           </Magnetic>
         </div>
       </div>
@@ -146,7 +192,7 @@ export function Work() {
       window.removeEventListener('resize', measure)
     }
   }, [desktop])
-  const stage = CONCEPTS[active].stage
+  const stage = PROJECTS[active].stage
 
   useGSAP(
     () => {
@@ -199,7 +245,7 @@ export function Work() {
   const jump = (i: number) => {
     const t = st.current
     if (desktop && t) {
-      const y = t.start + ((t.end - t.start) * i) / (CONCEPTS.length - 1)
+      const y = t.start + ((t.end - t.start) * i) / (PROJECTS.length - 1)
       const l = (window as unknown as { __lenis?: { scrollTo: (y: number, o: object) => void } }).__lenis
       if (l) l.scrollTo(y, { duration: 1.6 })
       else window.scrollTo({ top: y })
@@ -230,8 +276,8 @@ export function Work() {
         </Reveal>
         <div className="mt-8 grid gap-6 lg:mt-10 lg:grid-cols-12">
           <Reveal delay={0.1} className="t-lead max-w-lg lg:col-span-5 lg:col-start-8">
-            Six concept sites for six kinds of local business, each designed around how that industry wins customers.
-            They are design explorations, not client work. Open any of them and click around.
+            Live websites we've built for Rhode Island businesses come first. After them, six concept designs show how
+            we'd approach other kinds of local business. Each one is clearly marked.
           </Reveal>
         </div>
       </div>
@@ -257,28 +303,30 @@ export function Work() {
               : 'no-scrollbar snap-x snap-mandatory overflow-x-auto px-5 pb-4 sm:px-[11vw]',
           )}
         >
-          {CONCEPTS.map((c, i) => (
-            <Slide key={c.id} c={c} index={i} active={inView && active === i} onOpen={() => setOpenConcept(c)} />
+          {PROJECTS.map((p, i) => (
+            <Slide key={p.id} p={p} index={i} active={inView && active === i} onOpen={() => p.kind === 'concept' && setOpenConcept(p)} />
           ))}
         </div>
 
         <nav
-          aria-label="Concept projects"
+          aria-label="Projects"
           className={cn('container-x relative mt-8', desktop && 'absolute bottom-7 left-1/2 mt-0 -translate-x-1/2')}
         >
           <div className="relative mb-3 h-px bg-[color-mix(in_srgb,var(--ink)_14%,transparent)]">
             <div ref={bar} className="absolute inset-0 origin-left scale-x-0 bg-[var(--ink)]" />
           </div>
           <ol className="no-scrollbar flex gap-x-6 overflow-x-auto text-sm sm:justify-between">
-            {CONCEPTS.map((c, i) => (
-              <li key={c.id} className="shrink-0">
+            {PROJECTS.map((p, i) => (
+              <li key={p.id} className="shrink-0">
                 <button
                   type="button"
                   onClick={() => jump(i)}
                   aria-current={active === i ? 'true' : undefined}
-                  className={cn('py-1 transition-colors duration-500', active === i ? 'text-[var(--ink)]' : 'text-[color-mix(in_srgb,var(--ink)_45%,transparent)] hover:text-[var(--ink)]')}
+                  className={cn('flex items-center gap-2 py-1 transition-colors duration-500', active === i ? 'text-[var(--ink)]' : 'text-[color-mix(in_srgb,var(--ink)_45%,transparent)] hover:text-[var(--ink)]')}
                 >
-                  {c.industry}
+                  {p.kind === 'client' && <span className="h-1.5 w-1.5 rounded-full bg-[#38d39f]" aria-hidden />}
+                  {label(p)}
+                  {p.kind === 'client' && <span className="sr-only"> (client site)</span>}
                 </button>
               </li>
             ))}
